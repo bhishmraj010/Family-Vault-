@@ -1,0 +1,36 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+  namespace: flv
+spec:
+  replicas: 2   # Day 32 will add an HPA on top of this baseline
+  selector:
+    matchLabels:
+      app: worker
+  template:
+    metadata:
+      labels:
+        app: worker
+    spec:
+      containers:
+        - name: worker
+          image: flv-worker:latest   # same image as web; only the command differs
+          command: ["celery", "-A", "config", "worker", "-l", "info"]
+          envFrom:
+            - configMapRef:
+                name: flv-config
+            - secretRef:
+                name: flv-secrets
+          readinessProbe:
+            exec:
+              command: ["celery", "-A", "config", "inspect", "ping", "-d", "celery@$(HOSTNAME)"]
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "256Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"

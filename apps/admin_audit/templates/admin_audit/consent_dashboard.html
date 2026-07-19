@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Consent Ledger — Family Legacy Vault</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #0e1116;
+    --ink-raised: #171b22;
+    --ink-line: #262c36;
+    --brass: #c9a227;
+    --brass-dim: #8a7220;
+    --parchment: #ece7d8;
+    --muted: #8892a0;
+    --seal-granted: #5e8f6b;
+    --seal-objected: #b25b52;
+    --seal-revoked: #6b7280;
+    --seal-pending: #c9a227;
+    --seal-expired: #6b7280;
+    --live: #5e8f6b;
+    --radius: 3px;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background:
+      radial-gradient(1200px 500px at 15% -10%, rgba(201,162,39,0.07), transparent 60%),
+      var(--ink);
+    color: var(--parchment);
+    font-family: "Inter", -apple-system, sans-serif;
+    padding: 56px 48px 80px;
+    min-height: 100vh;
+  }
+
+  .eyebrow {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 11px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--brass);
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .eyebrow::before {
+    content: "";
+    width: 18px;
+    height: 1px;
+    background: var(--brass-dim);
+    display: inline-block;
+  }
+
+  .header-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+
+  h1 {
+    font-family: "Fraunces", serif;
+    font-weight: 500;
+    font-size: 34px;
+    margin: 0 0 6px;
+    letter-spacing: -0.01em;
+  }
+
+  .family-id {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  .family-id span { color: var(--parchment); }
+
+  .live-panel {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 24px;
+  }
+
+  .live-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--live);
+    box-shadow: 0 0 0 0 rgba(94,143,107,0.6);
+    animation: pulse 1.8s infinite;
+  }
+  .live-dot.paused { background: var(--muted); animation: none; }
+  @keyframes pulse {
+    0%   { box-shadow: 0 0 0 0 rgba(94,143,107,0.55); }
+    70%  { box-shadow: 0 0 0 7px rgba(94,143,107,0); }
+    100% { box-shadow: 0 0 0 0 rgba(94,143,107,0); }
+  }
+
+  .live-label {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 10.5px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--live);
+  }
+  .live-label.paused { color: var(--muted); }
+
+  .updated-at {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .toggle-btn {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--ink-line);
+    padding: 5px 12px;
+    border-radius: var(--radius);
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 10.5px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+  .toggle-btn:hover { border-color: var(--brass-dim); color: var(--brass); }
+
+  .stats-row {
+    display: flex;
+    gap: 1px;
+    background: var(--ink-line);
+    border: 1px solid var(--ink-line);
+    border-radius: var(--radius);
+    overflow: hidden;
+    margin-bottom: 28px;
+  }
+  .stat {
+    flex: 1;
+    background: var(--ink-raised);
+    padding: 16px 20px;
+  }
+  .stat-num {
+    font-family: "Fraunces", serif;
+    font-size: 26px;
+    font-weight: 500;
+    transition: color 0.3s;
+  }
+  .stat-num.flash { color: var(--brass); }
+  .stat-label {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+  .stat.granted .stat-num { color: var(--seal-granted); }
+  .stat.pending .stat-num { color: var(--seal-pending); }
+  .stat.objected .stat-num { color: var(--seal-objected); }
+  .stat.revoked .stat-num { color: var(--seal-revoked); }
+
+  .toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 4px;
+  }
+
+  .refresh-btn {
+    background: transparent;
+    color: var(--brass);
+    border: 1px solid var(--brass-dim);
+    padding: 8px 18px;
+    border-radius: var(--radius);
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+    margin-bottom: 20px;
+  }
+  .refresh-btn:hover { background: var(--brass); color: var(--ink); }
+  .refresh-btn:active { transform: translateY(1px); }
+
+  .ledger {
+    border: 1px solid var(--ink-line);
+    border-radius: var(--radius);
+    overflow: hidden;
+    background: var(--ink-raised);
+  }
+
+  table { width: 100%; border-collapse: collapse; }
+
+  th {
+    text-align: left;
+    padding: 14px 18px;
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    border-bottom: 1px solid var(--ink-line);
+    font-weight: 500;
+  }
+
+  td {
+    padding: 16px 18px;
+    font-size: 13px;
+    border-bottom: 1px solid var(--ink-line);
+    vertical-align: top;
+  }
+  tr:last-child td { border-bottom: none; }
+  tbody tr { position: relative; opacity: 0; animation: rise 0.4s ease forwards; }
+  tbody tr.is-new { animation: rise 0.4s ease forwards, flashRow 1.6s ease; }
+
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(4px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes flashRow {
+    0%   { background: rgba(201,162,39,0.14); }
+    100% { background: transparent; }
+  }
+
+  .subject-cell {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .type-cell {
+    text-transform: capitalize;
+    color: var(--parchment);
+  }
+
+  .seal {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    font-weight: 600;
+  }
+  .seal::before {
+    content: "";
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    display: inline-block;
+    box-shadow: 0 0 0 3px currentColor22;
+  }
+  .seal-granted  { color: var(--seal-granted); }
+  .seal-objected { color: var(--seal-objected); }
+  .seal-revoked  { color: var(--seal-revoked); }
+  .seal-pending  { color: var(--seal-pending); }
+  .seal-expired  { color: var(--seal-expired); }
+
+  .date-cell {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 11.5px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  .notes-cell {
+    color: var(--muted);
+    font-size: 12px;
+    max-width: 260px;
+    white-space: pre-wrap;
+    line-height: 1.5;
+  }
+
+  .status-msg {
+    padding: 60px 20px;
+    text-align: center;
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 12px;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+  }
+  .status-msg.error { color: var(--seal-objected); }
+
+  ::selection { background: var(--brass); color: var(--ink); }
+</style>
+</head>
+<body>
+
+  <div class="eyebrow">Family Legacy Vault — Records Office</div>
+  <div class="header-row">
+    <div>
+      <h1>Consent Ledger</h1>
+      <div class="family-id">Family <span id="family-id-display">{{ family_id }}</span></div>
+    </div>
+  </div>
+
+  <div class="live-panel">
+    <span class="live-dot" id="live-dot"></span>
+    <span class="live-label" id="live-label">Live</span>
+    <span class="updated-at" id="updated-at">—</span>
+    <button class="toggle-btn" id="toggle-live-btn" onclick="toggleLive()">Pause</button>
+  </div>
+
+  <div class="stats-row" id="stats-row" style="display:none;">
+    <div class="stat granted"><div class="stat-num" id="count-granted">0</div><div class="stat-label">Granted</div></div>
+    <div class="stat pending"><div class="stat-num" id="count-pending">0</div><div class="stat-label">Pending</div></div>
+    <div class="stat objected"><div class="stat-num" id="count-objected">0</div><div class="stat-label">Objected</div></div>
+    <div class="stat revoked"><div class="stat-num" id="count-revoked">0</div><div class="stat-label">Revoked / Expired</div></div>
+  </div>
+
+  <div class="toolbar">
+    <button class="refresh-btn" onclick="loadConsentRecords(true)">↻ Refresh Now</button>
+  </div>
+
+  <div class="ledger">
+    <table id="consent-table" style="display:none;">
+      <thead>
+        <tr>
+          <th>Subject</th>
+          <th>Type</th>
+          <th>Status</th>
+          <th>Requested</th>
+          <th>Responded</th>
+          <th>Objection Window</th>
+          <th>Notes</th>
+        </tr>
+      </thead>
+      <tbody id="consent-tbody"></tbody>
+    </table>
+    <div id="status-msg" class="status-msg">Opening the ledger…</div>
+  </div>
+
+<script>
+  const FAMILY_ID = "{{ family_id }}";
+  const POLL_INTERVAL_MS = 6000;
+
+  let isLive = true;
+  let pollTimer = null;
+  let lastSnapshot = "";   // JSON string of the last record set, to detect real changes
+
+  function seal(status) {
+    return `<span class="seal seal-${status}">${status}</span>`;
+  }
+
+  function fmtDate(iso) {
+    if (!iso) return "—";
+    const d = new Date(iso);
+    return d.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+  }
+
+  function fmtTimeOnly(d) {
+    return d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  }
+
+  function toggleLive() {
+    isLive = !isLive;
+    const dot = document.getElementById("live-dot");
+    const label = document.getElementById("live-label");
+    const btn = document.getElementById("toggle-live-btn");
+
+    if (isLive) {
+      dot.classList.remove("paused");
+      label.classList.remove("paused");
+      label.textContent = "Live";
+      btn.textContent = "Pause";
+      startPolling();
+    } else {
+      dot.classList.add("paused");
+      label.classList.add("paused");
+      label.textContent = "Paused";
+      btn.textContent = "Resume";
+      stopPolling();
+    }
+  }
+
+  function startPolling() {
+    stopPolling();
+    pollTimer = setInterval(() => loadConsentRecords(false), POLL_INTERVAL_MS);
+  }
+  function stopPolling() {
+    if (pollTimer) clearInterval(pollTimer);
+    pollTimer = null;
+  }
+
+  async function loadConsentRecords(isManual) {
+    const table = document.getElementById("consent-table");
+    const msg = document.getElementById("status-msg");
+    const tbody = document.getElementById("consent-tbody");
+    const statsRow = document.getElementById("stats-row");
+
+    // Only show the big loading state on first load / manual refresh —
+    // background polls update silently so the table doesn't flicker.
+    const isFirstLoad = table.style.display === "none";
+    if (isManual || isFirstLoad) {
+      msg.style.display = "block";
+      msg.className = "status-msg";
+      msg.textContent = "Opening the ledger…";
+    }
+
+    try {
+      const response = await fetch(`/api/consent/family/${FAMILY_ID}/`, {
+        method: "GET",
+        credentials: "same-origin",
+        headers: { "Accept": "application/json" },
+      });
+
+      if (!response.ok) throw new Error(`Server responded ${response.status}`);
+
+      const records = await response.json();
+      const snapshot = JSON.stringify(records.map(r => [r.id, r.status, r.updated_at]));
+      const changed = snapshot !== lastSnapshot;
+      lastSnapshot = snapshot;
+
+      if (!records.length) {
+        msg.className = "status-msg";
+        msg.textContent = "This ledger is empty — no consent has been recorded yet.";
+        table.style.display = "none";
+        statsRow.style.display = "none";
+        document.getElementById("updated-at").textContent = `updated ${fmtTimeOnly(new Date())}`;
+        return;
+      }
+
+      const counts = { granted: 0, pending: 0, objected: 0, revoked: 0, expired: 0 };
+      records.forEach(r => { if (counts[r.status] !== undefined) counts[r.status]++; });
+
+      const setCount = (id, val) => {
+        const el = document.getElementById(id);
+        if (el.textContent !== String(val)) {
+          el.textContent = val;
+          el.classList.add("flash");
+          setTimeout(() => el.classList.remove("flash"), 600);
+        }
+      };
+      setCount("count-granted", counts.granted);
+      setCount("count-pending", counts.pending);
+      setCount("count-objected", counts.objected);
+      setCount("count-revoked", counts.revoked + counts.expired);
+      statsRow.style.display = "flex";
+
+      if (changed || isFirstLoad) {
+        tbody.innerHTML = records.map((r, i) => `
+          <tr class="${!isFirstLoad ? 'is-new' : ''}" style="animation-delay:${i * 0.03}s">
+            <td class="subject-cell" title="${r.subject_member}">${r.subject_member.split("-")[0]}…</td>
+            <td class="type-cell">${r.consent_type.replace(/_/g, " ")}</td>
+            <td>${seal(r.status)}</td>
+            <td class="date-cell">${fmtDate(r.created_at)}</td>
+            <td class="date-cell">${fmtDate(r.responded_at)}</td>
+            <td class="date-cell">${fmtDate(r.objection_window_ends_at)}</td>
+            <td class="notes-cell">${r.notes ? r.notes.replace(/</g, "&lt;") : "—"}</td>
+          </tr>
+        `).join("");
+      }
+
+      msg.style.display = "none";
+      table.style.display = "table";
+      document.getElementById("updated-at").textContent = `updated ${fmtTimeOnly(new Date())}`;
+    } catch (err) {
+      if (isManual || isFirstLoad) {
+        msg.className = "status-msg error";
+        msg.textContent = `Could not load the ledger: ${err.message}. Are you logged in?`;
+      }
+      // silent on background polls — avoid replacing a good table with an error
+      // just because one poll tick hit a transient network blip
+    }
+  }
+
+  loadConsentRecords(true);
+  startPolling();
+</script>
+
+</body>
+</html>

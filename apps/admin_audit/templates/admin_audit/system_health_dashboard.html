@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>System Health — Family Legacy Vault</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #0e1116;
+    --ink-raised: #171b22;
+    --ink-line: #262c36;
+    --brass: #c9a227;
+    --brass-dim: #8a7220;
+    --parchment: #ece7d8;
+    --muted: #8892a0;
+    --ok: #5e8f6b;
+    --warn: #c9a227;
+    --error: #b25b52;
+    --live: #5e8f6b;
+    --radius: 3px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: radial-gradient(1200px 500px at 15% -10%, rgba(201,162,39,0.07), transparent 60%), var(--ink);
+    color: var(--parchment);
+    font-family: "Inter", -apple-system, sans-serif;
+    padding: 56px 48px 80px;
+    min-height: 100vh;
+  }
+  .eyebrow {
+    font-family: "IBM Plex Mono", monospace; font-size: 11px; letter-spacing: 0.16em;
+    text-transform: uppercase; color: var(--brass); margin-bottom: 10px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .eyebrow::before { content: ""; width: 18px; height: 1px; background: var(--brass-dim); display: inline-block; }
+  h1 { font-family: "Fraunces", serif; font-weight: 500; font-size: 34px; margin: 0 0 6px; letter-spacing: -0.01em; }
+  .subtitle { font-family: "IBM Plex Mono", monospace; font-size: 12px; color: var(--muted); margin-bottom: 14px; }
+
+  .live-panel { display: flex; align-items: center; gap: 14px; margin-bottom: 32px; }
+  .live-dot {
+    width: 8px; height: 8px; border-radius: 50%; background: var(--live);
+    box-shadow: 0 0 0 0 rgba(94,143,107,0.6); animation: pulse 1.8s infinite;
+  }
+  .live-dot.paused { background: var(--muted); animation: none; }
+  @keyframes pulse {
+    0%   { box-shadow: 0 0 0 0 rgba(94,143,107,0.55); }
+    70%  { box-shadow: 0 0 0 7px rgba(94,143,107,0); }
+    100% { box-shadow: 0 0 0 0 rgba(94,143,107,0); }
+  }
+  .live-label { font-family: "IBM Plex Mono", monospace; font-size: 10.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--live); }
+  .live-label.paused { color: var(--muted); }
+  .updated-at { font-family: "IBM Plex Mono", monospace; font-size: 11px; color: var(--muted); }
+  .toggle-btn {
+    background: transparent; color: var(--muted); border: 1px solid var(--ink-line);
+    padding: 5px 12px; border-radius: var(--radius); font-family: "IBM Plex Mono", monospace;
+    font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer;
+  }
+  .toggle-btn:hover { border-color: var(--brass-dim); color: var(--brass); }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+
+  .card {
+    background: var(--ink-raised);
+    border: 1px solid var(--ink-line);
+    border-radius: var(--radius);
+    padding: 22px 24px;
+    position: relative;
+    overflow: hidden;
+  }
+  .card::before {
+    content: "";
+    position: absolute; top: 0; left: 0; bottom: 0; width: 3px;
+    background: var(--muted);
+  }
+  .card.ok::before   { background: var(--ok); }
+  .card.warn::before { background: var(--warn); }
+  .card.error::before{ background: var(--error); }
+
+  .card-head {
+    display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;
+  }
+  .card-title {
+    font-family: "IBM Plex Mono", monospace; font-size: 10.5px; letter-spacing: 0.1em;
+    text-transform: uppercase; color: var(--muted);
+  }
+  .status-pill {
+    font-family: "IBM Plex Mono", monospace; font-size: 10px; text-transform: uppercase;
+    padding: 3px 10px; border-radius: 999px; border: 1px solid currentColor; letter-spacing: 0.05em;
+  }
+  .status-pill.ok    { color: var(--ok); }
+  .status-pill.warn  { color: var(--warn); }
+  .status-pill.error { color: var(--error); }
+
+  .big-num {
+    font-family: "Fraunces", serif; font-size: 40px; font-weight: 500; line-height: 1;
+    transition: color 0.3s;
+  }
+  .big-num.flash { color: var(--brass); }
+  .card-sub { font-family: "IBM Plex Mono", monospace; font-size: 11px; color: var(--muted); margin-top: 6px; }
+
+  .worker-list {
+    margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--ink-line);
+    font-family: "IBM Plex Mono", monospace; font-size: 11px; color: var(--muted);
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .worker-list .worker-row { display: flex; align-items: center; gap: 8px; }
+  .worker-list .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); }
+
+  .full-width { grid-column: 1 / -1; }
+
+  .queue-bar-wrap { margin-top: 6px; }
+  .queue-bar-track { height: 6px; background: var(--ink-line); border-radius: 999px; overflow: hidden; }
+  .queue-bar-fill { height: 100%; background: var(--brass); transition: width 0.4s ease; }
+
+  .status-msg {
+    padding: 40px 20px; text-align: center; font-family: "IBM Plex Mono", monospace;
+    font-size: 12px; color: var(--muted);
+  }
+  .status-msg.error { color: var(--error); }
+
+  ::selection { background: var(--brass); color: var(--ink); }
+
+  @media (max-width: 900px) {
+    .grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+  <div class="eyebrow">Family Legacy Vault — Engine Room</div>
+  <h1>System Health</h1>
+  <div class="subtitle">Transcription queue &amp; infrastructure monitoring (FR-8.2)</div>
+
+  <div class="live-panel">
+    <span class="live-dot" id="live-dot"></span>
+    <span class="live-label" id="live-label">Live</span>
+    <span class="updated-at" id="updated-at">—</span>
+    <button class="toggle-btn" id="toggle-live-btn" onclick="toggleLive()">Pause</button>
+  </div>
+
+  <div id="content">
+    <div class="status-msg" id="status-msg">Reading the gauges…</div>
+
+    <div class="grid" id="grid" style="display:none;">
+      <div class="card" id="card-db">
+        <div class="card-head">
+          <span class="card-title">Database</span>
+          <span class="status-pill" id="db-pill">—</span>
+        </div>
+        <div class="big-num" id="db-status-text">—</div>
+        <div class="card-sub">PostgreSQL connectivity</div>
+      </div>
+
+      <div class="card" id="card-redis">
+        <div class="card-head">
+          <span class="card-title">Redis</span>
+          <span class="status-pill" id="redis-pill">—</span>
+        </div>
+        <div class="big-num" id="redis-status-text">—</div>
+        <div class="card-sub">Celery broker &amp; cache</div>
+      </div>
+
+      <div class="card" id="card-workers">
+        <div class="card-head">
+          <span class="card-title">Celery Workers</span>
+          <span class="status-pill" id="workers-pill">—</span>
+        </div>
+        <div class="big-num" id="workers-count">0</div>
+        <div class="card-sub">online</div>
+        <div class="worker-list" id="worker-list"></div>
+      </div>
+
+      <div class="card full-width" id="card-queue">
+        <div class="card-head">
+          <span class="card-title">Transcription Queue</span>
+          <span class="status-pill" id="queue-pill">—</span>
+        </div>
+        <div style="display:flex; gap:48px; align-items:flex-end;">
+          <div>
+            <div class="big-num" id="active-count">0</div>
+            <div class="card-sub">active tasks</div>
+          </div>
+          <div>
+            <div class="big-num" id="reserved-count">0</div>
+            <div class="card-sub">reserved / queued</div>
+          </div>
+          <div>
+            <div class="big-num" id="backlog-count">0</div>
+            <div class="card-sub">broker backlog</div>
+          </div>
+        </div>
+        <div class="queue-bar-wrap">
+          <div class="queue-bar-track"><div class="queue-bar-fill" id="queue-bar" style="width:0%;"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+  const POLL_INTERVAL_MS = 5000;
+  let isLive = true;
+  let pollTimer = null;
+
+  function fmtTimeOnly(d) {
+    return d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  }
+
+  function setBigNum(id, val) {
+    const el = document.getElementById(id);
+    if (el.textContent !== String(val)) {
+      el.textContent = val;
+      el.classList.add("flash");
+      setTimeout(() => el.classList.remove("flash"), 600);
+    }
+  }
+
+  function setPill(id, level, text) {
+    const el = document.getElementById(id);
+    el.className = `status-pill ${level}`;
+    el.textContent = text;
+  }
+
+  function toggleLive() {
+    isLive = !isLive;
+    const dot = document.getElementById("live-dot");
+    const label = document.getElementById("live-label");
+    const btn = document.getElementById("toggle-live-btn");
+    if (isLive) {
+      dot.classList.remove("paused"); label.classList.remove("paused");
+      label.textContent = "Live"; btn.textContent = "Pause";
+      startPolling();
+    } else {
+      dot.classList.add("paused"); label.classList.add("paused");
+      label.textContent = "Paused"; btn.textContent = "Resume";
+      stopPolling();
+    }
+  }
+  function startPolling() { stopPolling(); pollTimer = setInterval(() => loadHealth(false), POLL_INTERVAL_MS); }
+  function stopPolling() { if (pollTimer) clearInterval(pollTimer); pollTimer = null; }
+
+  async function loadHealth(isManual) {
+    const msg = document.getElementById("status-msg");
+    const grid = document.getElementById("grid");
+    const isFirstLoad = grid.style.display === "none";
+
+    if (isManual || isFirstLoad) {
+      msg.style.display = "block";
+      msg.className = "status-msg";
+      msg.textContent = "Reading the gauges…";
+    }
+
+    try {
+      const response = await fetch("/api/admin-tools/system-health/", {
+        method: "GET", credentials: "same-origin", headers: { "Accept": "application/json" },
+      });
+      if (!response.ok) throw new Error(`Server responded ${response.status}`);
+      const data = await response.json();
+
+      // Database
+      const dbOk = data.database.status === "ok";
+      document.getElementById("card-db").className = "card " + (dbOk ? "ok" : "error");
+      setPill("db-pill", dbOk ? "ok" : "error", dbOk ? "Connected" : "Down");
+      document.getElementById("db-status-text").textContent = dbOk ? "Online" : "Offline";
+
+      // Redis
+      const redisOk = data.redis.status === "ok";
+      document.getElementById("card-redis").className = "card " + (redisOk ? "ok" : "error");
+      setPill("redis-pill", redisOk ? "ok" : "error", redisOk ? "Connected" : "Down");
+      document.getElementById("redis-status-text").textContent = redisOk ? "Online" : "Offline";
+
+      // Celery workers
+      const celery = data.celery;
+      const workersOnline = celery.workers_online || 0;
+      const workerLevel = celery.status === "ok" ? "ok" : (celery.status === "no_workers" ? "warn" : "error");
+      document.getElementById("card-workers").className = "card " + workerLevel;
+      setPill("workers-pill", workerLevel, celery.status === "ok" ? "Online" : (celery.status === "no_workers" ? "No workers" : "Error"));
+      setBigNum("workers-count", workersOnline);
+
+      const workerList = document.getElementById("worker-list");
+      if (celery.worker_names && celery.worker_names.length) {
+        workerList.innerHTML = celery.worker_names.map(name => `
+          <div class="worker-row"><span class="dot"></span>${name}</div>
+        `).join("");
+      } else {
+        workerList.innerHTML = `<div class="worker-row" style="color:var(--warn);">No workers reporting in</div>`;
+      }
+
+      // Queue
+      const activeTasks = celery.active_tasks || 0;
+      const reservedTasks = celery.reserved_tasks || 0;
+      const backlog = celery.queue_backlog ?? 0;
+      setBigNum("active-count", activeTasks);
+      setBigNum("reserved-count", reservedTasks);
+      setBigNum("backlog-count", backlog);
+
+      const queueLevel = backlog > 50 ? "error" : (backlog > 10 ? "warn" : "ok");
+      document.getElementById("card-queue").className = "card full-width " + queueLevel;
+      setPill("queue-pill", queueLevel, backlog === 0 ? "Clear" : `${backlog} pending`);
+      const barPct = Math.min(100, backlog);
+      document.getElementById("queue-bar").style.width = barPct + "%";
+
+      msg.style.display = "none";
+      grid.style.display = "grid";
+      document.getElementById("updated-at").textContent = `updated ${fmtTimeOnly(new Date())}`;
+    } catch (err) {
+      if (isManual || isFirstLoad) {
+        msg.className = "status-msg error";
+        msg.textContent = `Could not read system health: ${err.message}. Are you a staff user?`;
+      }
+    }
+  }
+
+  loadHealth(true);
+  startPolling();
+</script>
+
+</body>
+</html>

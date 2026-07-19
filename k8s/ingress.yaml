@@ -1,0 +1,24 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: flv-ingress
+  namespace: flv
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    cert-manager.io/cluster-issuer: letsencrypt-prod   # remove if not using cert-manager
+spec:
+  tls:
+    - hosts:
+        - familylegacyvault.example.com   # replace with the real domain
+      secretName: flv-tls
+  rules:
+    - host: familylegacyvault.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: web
+                port:
+                  number: 80

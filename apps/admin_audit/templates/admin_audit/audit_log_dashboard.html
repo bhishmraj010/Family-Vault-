@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Audit Trail — Family Legacy Vault</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #0e1116;
+    --ink-raised: #171b22;
+    --ink-line: #262c36;
+    --brass: #c9a227;
+    --brass-dim: #8a7220;
+    --parchment: #ece7d8;
+    --muted: #8892a0;
+    --act-created: #6b7280;
+    --act-verified: #5e8f6b;
+    --act-objected: #b25b52;
+    --act-revoked: #b25b52;
+    --act-auto: #5e8f6b;
+    --act-expired: #6b7280;
+    --live: #5e8f6b;
+    --radius: 3px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: radial-gradient(1200px 500px at 15% -10%, rgba(201,162,39,0.07), transparent 60%), var(--ink);
+    color: var(--parchment);
+    font-family: "Inter", -apple-system, sans-serif;
+    padding: 56px 48px 80px;
+    min-height: 100vh;
+  }
+  .eyebrow {
+    font-family: "IBM Plex Mono", monospace; font-size: 11px; letter-spacing: 0.16em;
+    text-transform: uppercase; color: var(--brass); margin-bottom: 10px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .eyebrow::before { content: ""; width: 18px; height: 1px; background: var(--brass-dim); display: inline-block; }
+  h1 { font-family: "Fraunces", serif; font-weight: 500; font-size: 34px; margin: 0 0 6px; letter-spacing: -0.01em; }
+  .family-id { font-family: "IBM Plex Mono", monospace; font-size: 12px; color: var(--muted); margin-bottom: 14px; }
+  .family-id span { color: var(--parchment); }
+
+  .live-panel { display: flex; align-items: center; gap: 14px; margin-bottom: 24px; }
+  .live-dot {
+    width: 8px; height: 8px; border-radius: 50%; background: var(--live);
+    box-shadow: 0 0 0 0 rgba(94,143,107,0.6); animation: pulse 1.8s infinite;
+  }
+  .live-dot.paused { background: var(--muted); animation: none; }
+  @keyframes pulse {
+    0%   { box-shadow: 0 0 0 0 rgba(94,143,107,0.55); }
+    70%  { box-shadow: 0 0 0 7px rgba(94,143,107,0); }
+    100% { box-shadow: 0 0 0 0 rgba(94,143,107,0); }
+  }
+  .live-label {
+    font-family: "IBM Plex Mono", monospace; font-size: 10.5px; letter-spacing: 0.1em;
+    text-transform: uppercase; color: var(--live);
+  }
+  .live-label.paused { color: var(--muted); }
+  .updated-at { font-family: "IBM Plex Mono", monospace; font-size: 11px; color: var(--muted); }
+  .toggle-btn {
+    background: transparent; color: var(--muted); border: 1px solid var(--ink-line);
+    padding: 5px 12px; border-radius: var(--radius); font-family: "IBM Plex Mono", monospace;
+    font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer;
+  }
+  .toggle-btn:hover { border-color: var(--brass-dim); color: var(--brass); }
+
+  .filters {
+    display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap;
+    background: var(--ink-raised); border: 1px solid var(--ink-line); border-radius: var(--radius);
+    padding: 18px 20px; margin-bottom: 20px;
+  }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field label {
+    font-family: "IBM Plex Mono", monospace; font-size: 10px; letter-spacing: 0.08em;
+    text-transform: uppercase; color: var(--muted);
+  }
+  .field select, .field input {
+    background: var(--ink); border: 1px solid var(--ink-line); color: var(--parchment);
+    padding: 8px 10px; border-radius: var(--radius); font-family: "IBM Plex Mono", monospace;
+    font-size: 12px; min-width: 150px;
+  }
+  .field select:focus, .field input:focus { outline: none; border-color: var(--brass-dim); }
+
+  .btn {
+    font-family: "IBM Plex Mono", monospace; font-size: 11px; letter-spacing: 0.08em;
+    text-transform: uppercase; padding: 9px 18px; border-radius: var(--radius); cursor: pointer;
+    border: 1px solid var(--brass-dim); background: transparent; color: var(--brass);
+    transition: background 0.15s, color 0.15s;
+  }
+  .btn:hover { background: var(--brass); color: var(--ink); }
+  .btn-ghost { border-color: var(--ink-line); color: var(--muted); }
+  .btn-ghost:hover { background: var(--ink-line); color: var(--parchment); }
+
+  .ledger { border: 1px solid var(--ink-line); border-radius: var(--radius); overflow: hidden; background: var(--ink-raised); }
+  table { width: 100%; border-collapse: collapse; }
+  th {
+    text-align: left; padding: 14px 16px; font-family: "IBM Plex Mono", monospace; font-size: 10px;
+    letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted);
+    border-bottom: 1px solid var(--ink-line); font-weight: 500;
+  }
+  td { padding: 14px 16px; font-size: 12.5px; border-bottom: 1px solid var(--ink-line); vertical-align: top; }
+  tr:last-child td { border-bottom: none; }
+  tbody tr { opacity: 0; animation: rise 0.35s ease forwards; }
+  tbody tr.is-new { animation: rise 0.35s ease forwards, flashRow 1.6s ease; }
+  @keyframes rise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes flashRow {
+    0%   { background: rgba(201,162,39,0.14); }
+    100% { background: transparent; }
+  }
+
+  .ts-cell { font-family: "IBM Plex Mono", monospace; font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+  .id-cell { font-family: "IBM Plex Mono", monospace; font-size: 11px; color: var(--muted); }
+  .action-tag {
+    display: inline-block; font-family: "IBM Plex Mono", monospace; font-size: 10.5px;
+    text-transform: uppercase; letter-spacing: 0.04em; padding: 3px 9px; border-radius: 999px;
+    border: 1px solid currentColor;
+  }
+  .action-created   { color: var(--act-created); }
+  .action-verified  { color: var(--act-verified); }
+  .action-objected  { color: var(--act-objected); }
+  .action-revoked   { color: var(--act-revoked); }
+  .action-auto_granted { color: var(--act-auto); }
+  .action-expired   { color: var(--act-expired); }
+
+  .transition-cell { font-family: "IBM Plex Mono", monospace; font-size: 11px; color: var(--muted); }
+  .transition-cell b { color: var(--parchment); font-weight: 500; }
+
+  .status-msg { padding: 60px 20px; text-align: center; font-family: "IBM Plex Mono", monospace; font-size: 12px; color: var(--muted); }
+  .status-msg.error { color: var(--act-objected); }
+
+  .result-count { font-family: "IBM Plex Mono", monospace; font-size: 11px; color: var(--muted); margin: 14px 0 8px; }
+  ::selection { background: var(--brass); color: var(--ink); }
+</style>
+</head>
+<body>
+
+  <div class="eyebrow">Family Legacy Vault — Records Office</div>
+  <h1>Audit Trail</h1>
+  <div class="family-id">Family <span id="family-id-display">{{ family_id }}</span></div>
+
+  <div class="live-panel">
+    <span class="live-dot" id="live-dot"></span>
+    <span class="live-label" id="live-label">Live</span>
+    <span class="updated-at" id="updated-at">—</span>
+    <button class="toggle-btn" id="toggle-live-btn" onclick="toggleLive()">Pause</button>
+  </div>
+
+  <div class="filters">
+    <div class="field">
+      <label for="f-action">Action</label>
+      <select id="f-action" onchange="loadAuditLog(true)">
+        <option value="">All actions</option>
+        <option value="created">Created</option>
+        <option value="verified">Verified</option>
+        <option value="objected">Objected</option>
+        <option value="revoked">Revoked</option>
+        <option value="auto_granted">Auto-granted</option>
+        <option value="expired">Expired</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="f-actor">Actor (user ID)</label>
+      <input type="number" id="f-actor" placeholder="e.g. 1">
+    </div>
+    <div class="field">
+      <label for="f-from">From date</label>
+      <input type="date" id="f-from">
+    </div>
+    <div class="field">
+      <label for="f-to">To date</label>
+      <input type="date" id="f-to">
+    </div>
+    <button class="btn" onclick="loadAuditLog(true)">Apply filters</button>
+    <button class="btn btn-ghost" onclick="clearFilters()">Clear</button>
+  </div>
+
+  <div class="result-count" id="result-count" style="display:none;"></div>
+
+  <div class="ledger">
+    <table id="audit-table" style="display:none;">
+      <thead>
+        <tr>
+          <th>Timestamp</th>
+          <th>Action</th>
+          <th>Actor</th>
+          <th>Transition</th>
+          <th>IP Address</th>
+          <th>Consent Record</th>
+        </tr>
+      </thead>
+      <tbody id="audit-tbody"></tbody>
+    </table>
+    <div id="status-msg" class="status-msg">Opening the trail…</div>
+  </div>
+
+<script>
+  const FAMILY_ID = "{{ family_id }}";
+  const POLL_INTERVAL_MS = 6000;
+
+  let isLive = true;
+  let pollTimer = null;
+  let lastSnapshot = "";
+
+  function fmtDate(iso) {
+    if (!iso) return "—";
+    const d = new Date(iso);
+    return d.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "medium" });
+  }
+  function fmtTimeOnly(d) {
+    return d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  }
+  function shortId(id) { return id ? id.split("-")[0] + "…" : "—"; }
+
+  function buildQuery() {
+    const params = new URLSearchParams();
+    const action = document.getElementById("f-action").value;
+    const actor = document.getElementById("f-actor").value;
+    const from = document.getElementById("f-from").value;
+    const to = document.getElementById("f-to").value;
+    if (action) params.set("action", action);
+    if (actor) params.set("actor", actor);
+    if (from) params.set("date_from", from);
+    if (to) params.set("date_to", to);
+    return params.toString();
+  }
+
+  function clearFilters() {
+    document.getElementById("f-action").value = "";
+    document.getElementById("f-actor").value = "";
+    document.getElementById("f-from").value = "";
+    document.getElementById("f-to").value = "";
+    loadAuditLog(true);
+  }
+
+  function toggleLive() {
+    isLive = !isLive;
+    const dot = document.getElementById("live-dot");
+    const label = document.getElementById("live-label");
+    const btn = document.getElementById("toggle-live-btn");
+
+    if (isLive) {
+      dot.classList.remove("paused");
+      label.classList.remove("paused");
+      label.textContent = "Live";
+      btn.textContent = "Pause";
+      startPolling();
+    } else {
+      dot.classList.add("paused");
+      label.classList.add("paused");
+      label.textContent = "Paused";
+      btn.textContent = "Resume";
+      stopPolling();
+    }
+  }
+
+  function startPolling() {
+    stopPolling();
+    pollTimer = setInterval(() => loadAuditLog(false), POLL_INTERVAL_MS);
+  }
+  function stopPolling() {
+    if (pollTimer) clearInterval(pollTimer);
+    pollTimer = null;
+  }
+
+  async function loadAuditLog(isManual) {
+    const table = document.getElementById("audit-table");
+    const msg = document.getElementById("status-msg");
+    const tbody = document.getElementById("audit-tbody");
+    const resultCount = document.getElementById("result-count");
+
+    const isFirstLoad = table.style.display === "none";
+    if (isManual || isFirstLoad) {
+      msg.style.display = "block";
+      msg.className = "status-msg";
+      msg.textContent = "Opening the trail…";
+      resultCount.style.display = "none";
+    }
+
+    const qs = buildQuery();
+    const url = `/api/consent/family/${FAMILY_ID}/audit-log/${qs ? "?" + qs : ""}`;
+
+    try {
+      const response = await fetch(url, {
+        method: "GET",
+        credentials: "same-origin",
+        headers: { "Accept": "application/json" },
+      });
+
+      if (!response.ok) throw new Error(`Server responded ${response.status}`);
+
+      const entries = await response.json();
+      const snapshot = JSON.stringify(entries.map(e => e.id));
+      const changed = snapshot !== lastSnapshot;
+      lastSnapshot = snapshot;
+
+      if (!entries.length) {
+        msg.className = "status-msg";
+        msg.textContent = "No entries match these filters.";
+        table.style.display = "none";
+        resultCount.style.display = "none";
+        document.getElementById("updated-at").textContent = `updated ${fmtTimeOnly(new Date())}`;
+        return;
+      }
+
+      resultCount.textContent = `${entries.length} entr${entries.length === 1 ? "y" : "ies"}`;
+      resultCount.style.display = "block";
+
+      if (changed || isManual || isFirstLoad) {
+        tbody.innerHTML = entries.map((e, i) => `
+          <tr class="${!isFirstLoad && !isManual ? 'is-new' : ''}" style="animation-delay:${i * 0.02}s">
+            <td class="ts-cell">${fmtDate(e.timestamp)}</td>
+            <td><span class="action-tag action-${e.action}">${e.action.replace(/_/g, " ")}</span></td>
+            <td class="id-cell">${e.actor_username || "System"}</td>
+            <td class="transition-cell">${e.previous_status || "—"} → <b>${e.new_status}</b></td>
+            <td class="id-cell">${e.ip_address || "—"}</td>
+            <td class="id-cell" title="${e.consent_record}">${shortId(e.consent_record)}</td>
+          </tr>
+        `).join("");
+      }
+
+      msg.style.display = "none";
+      table.style.display = "table";
+      document.getElementById("updated-at").textContent = `updated ${fmtTimeOnly(new Date())}`;
+    } catch (err) {
+      if (isManual || isFirstLoad) {
+        msg.className = "status-msg error";
+        msg.textContent = `Could not open the trail: ${err.message}. Are you logged in?`;
+      }
+    }
+  }
+
+  loadAuditLog(true);
+  startPolling();
+</script>
+
+</body>
+</html>

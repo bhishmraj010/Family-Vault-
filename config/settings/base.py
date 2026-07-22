@@ -31,7 +31,7 @@ INSTALLED_APPS = [
     "apps.notifications",
     "apps.admin_audit",
 
-    # Sujal — AI & Memory Pipeline track (scaffolded, filled in by Sujal)
+    # Sage — AI & Memory Pipeline track
     "apps.memories",
     "apps.persona_chat",
 ]
@@ -95,9 +95,13 @@ USE_TZ = True
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
+# --- Media files (user-uploaded memories — FR-3.2) ---
+MEDIA_URL = "/media/"
+MEDIA_ROOT = BASE_DIR / "media"
+
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
-# --- Celery (SRS Sec. 6 Processing Layer — shared broker/queue with Sujal's tasks) ---
+# --- Celery (SRS Sec. 6 Processing Layer — shared broker/queue with Sage's tasks) ---
 CELERY_BROKER_URL = os.environ.get("CELERY_BROKER_URL", "redis://redis:6379/0")
 CELERY_RESULT_BACKEND = os.environ.get("CELERY_RESULT_BACKEND", "redis://redis:6379/1")
 CELERY_ACCEPT_CONTENT = ["json"]
@@ -120,3 +124,24 @@ REST_FRAMEWORK = {
         "rest_framework.permissions.IsAuthenticated",
     ],
 }
+
+# --- AI / ML services (Sage track) ---
+# OpenAI — Whisper transcription (Day 12-13) + ChatGPT persona chat (Days 16-17)
+OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "")
+OPENAI_CHAT_MODEL = os.environ.get("OPENAI_CHAT_MODEL", "gpt-4o-mini")
+
+# ElevenLabs — Voice synthesis (Day 27, FR-5.6)
+ELEVENLABS_API_KEY = os.environ.get("ELEVENLABS_API_KEY", "")
+
+# HeyGen — Talking avatar / video (Day 28, FR-5.7)
+HEYGEN_API_KEY = os.environ.get("HEYGEN_API_KEY", "")
+
+# --- File upload size limits (FR-3.3, Day 5) ---
+MAX_AUDIO_SIZE_MB    = int(os.environ.get("MAX_AUDIO_SIZE_MB", 100))
+MAX_VIDEO_SIZE_MB    = int(os.environ.get("MAX_VIDEO_SIZE_MB", 500))
+MAX_PHOTO_SIZE_MB    = int(os.environ.get("MAX_PHOTO_SIZE_MB", 20))
+MAX_DOCUMENT_SIZE_MB = int(os.environ.get("MAX_DOCUMENT_SIZE_MB", 10))
+
+# Django's own upload limit: set to the largest allowed type (video)
+DATA_UPLOAD_MAX_MEMORY_SIZE = MAX_VIDEO_SIZE_MB * 1024 * 1024
+FILE_UPLOAD_MAX_MEMORY_SIZE = MAX_VIDEO_SIZE_MB * 1024 * 1024

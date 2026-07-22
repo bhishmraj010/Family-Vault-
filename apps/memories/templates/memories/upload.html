@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Upload Memory — Family Legacy Vault</title>
+  <style>
+    /* ── Day 7: Memory Upload page ── */
+    :root {
+      --ink: #0f0e0a;
+      --cream: #faf6ee;
+      --brass: #b8860b;
+      --brass-light: #d4a017;
+      --muted: #6b6460;
+      --border: #ddd5c0;
+      --success: #2d7a3a;
+      --danger: #9b1c1c;
+      --radius: 8px;
+      font-family: 'Georgia', serif;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: var(--ink); color: var(--cream); min-height: 100vh; padding: 2rem 1rem; }
+    .page-wrap { max-width: 680px; margin: 0 auto; }
+    .vault-header { text-align: center; margin-bottom: 2rem; }
+    .vault-header h1 { font-size: 1.8rem; color: var(--brass-light); letter-spacing: 0.05em; }
+    .vault-header p  { color: var(--muted); font-size: 0.9rem; margin-top: 0.4rem; }
+
+    .card {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(184,134,11,0.3);
+      border-radius: var(--radius);
+      padding: 2rem;
+    }
+
+    .form-group { margin-bottom: 1.25rem; }
+    label { display: block; font-size: 0.82rem; color: var(--brass-light); text-transform: uppercase;
+            letter-spacing: 0.08em; margin-bottom: 0.4rem; }
+    input, select, textarea {
+      width: 100%; padding: 0.6rem 0.9rem;
+      background: rgba(255,255,255,0.06); border: 1px solid var(--border);
+      border-radius: var(--radius); color: var(--cream); font-size: 0.95rem;
+      font-family: 'Georgia', serif;
+    }
+    input:focus, select:focus, textarea:focus {
+      outline: none; border-color: var(--brass);
+    }
+    select option { background: #1a1810; }
+    textarea { resize: vertical; min-height: 80px; }
+
+    /* ── Drop-zone (Day 8 Ajax upload) ── */
+    .drop-zone {
+      border: 2px dashed rgba(184,134,11,0.5); border-radius: var(--radius);
+      padding: 2.5rem 1rem; text-align: center; cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      position: relative;
+    }
+    .drop-zone.dragover { border-color: var(--brass-light); background: rgba(184,134,11,0.08); }
+    .drop-zone input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+    .drop-zone .dz-icon { font-size: 2.5rem; margin-bottom: 0.5rem; }
+    .drop-zone p { color: var(--muted); font-size: 0.9rem; }
+    .drop-zone .file-name { margin-top: 0.6rem; color: var(--brass-light); font-size: 0.9rem; }
+
+    /* ── Progress bar (Day 8) ── */
+    .progress-wrap { margin-top: 1rem; display: none; }
+    .progress-bar-track { background: rgba(255,255,255,0.1); border-radius: 99px; height: 8px; overflow: hidden; }
+    .progress-bar-fill {
+      height: 100%; width: 0%; background: var(--brass);
+      border-radius: 99px; transition: width 0.3s ease;
+    }
+    .progress-label { font-size: 0.8rem; color: var(--muted); margin-top: 0.4rem; text-align: center; }
+
+    /* ── Transcription status pill ── */
+    .status-pill {
+      display: inline-block; padding: 0.25rem 0.75rem;
+      border-radius: 99px; font-size: 0.78rem; font-family: 'IBM Plex Mono', monospace;
+      margin-top: 0.5rem;
+    }
+    .status-pill.pending    { background: rgba(184,134,11,0.25); color: var(--brass-light); }
+    .status-pill.completed  { background: rgba(45,122,58,0.25);  color: #6dbf7e; }
+    .status-pill.failed     { background: rgba(155,28,28,0.25);  color: #f08080; }
+
+    /* ── Buttons ── */
+    .btn-upload {
+      width: 100%; padding: 0.85rem;
+      background: var(--brass); color: var(--ink);
+      border: none; border-radius: var(--radius);
+      font-size: 1rem; font-family: 'Georgia', serif;
+      cursor: pointer; font-weight: bold;
+      transition: background 0.2s;
+    }
+    .btn-upload:hover { background: var(--brass-light); }
+    .btn-upload:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* ── Alert ── */
+    .alert { padding: 0.75rem 1rem; border-radius: var(--radius); margin-bottom: 1rem; font-size: 0.9rem; }
+    .alert-success { background: rgba(45,122,58,0.2);  border: 1px solid #2d7a3a; color: #6dbf7e; }
+    .alert-error   { background: rgba(155,28,28,0.2);  border: 1px solid #9b1c1c; color: #f08080; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="page-wrap">
+    <div class="vault-header">
+      <h1>📼 Upload a Memory</h1>
+      {% if family %}
+        <p>Adding to: <strong>{{ family.name }}</strong></p>
+      {% endif %}
+    </div>
+
+    <div id="alert-area"></div>
+
+    <div class="card">
+      <form id="upload-form" enctype="multipart/form-data">
+        {% csrf_token %}
+
+        <!-- Subject member -->
+        <div class="form-group">
+          <label for="subject_member">Who is this memory about?</label>
+          <select id="subject_member" name="subject_member" required>
+            <option value="">— Select a family member —</option>
+            {% for m in members %}
+              <option value="{{ m.id }}">{{ m.user.get_full_name|default:m.user.username }} ({{ m.role }})</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <!-- Consent record -->
+        <div class="form-group">
+          <label for="consent_record">Consent Record (must be Granted)</label>
+          <select id="consent_record" name="consent_record" required>
+            <option value="">— Select granted consent —</option>
+            {% for c in granted_consents %}
+              <option value="{{ c.id }}" data-subject="{{ c.subject_member_id }}">
+                {{ c.get_consent_type_display }} — {{ c.subject_member }}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <!-- Family hidden -->
+        {% if family %}
+          <input type="hidden" name="family" value="{{ family.id }}" />
+        {% endif %}
+
+        <!-- Title -->
+        <div class="form-group">
+          <label for="title">Memory Title</label>
+          <input type="text" id="title" name="title" required placeholder="e.g. Grandma's 80th birthday speech" />
+        </div>
+
+        <!-- Category -->
+        <div class="form-group">
+          <label for="category">Category</label>
+          <select id="category" name="category">
+            {% for val, label in memory_categories %}
+              <option value="{{ val }}">{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <!-- Memory date -->
+        <div class="form-group">
+          <label for="memory_date">When did this happen? (optional)</label>
+          <input type="date" id="memory_date" name="memory_date" />
+        </div>
+
+        <!-- Language -->
+        <div class="form-group">
+          <label for="language">Primary Language</label>
+          <select id="language" name="language">
+            <option value="auto">Auto-detect</option>
+            <option value="hi">Hindi (हिन्दी)</option>
+            <option value="en">English</option>
+            <option value="mr">Marathi</option>
+            <option value="gu">Gujarati</option>
+            <option value="ta">Tamil</option>
+            <option value="te">Telugu</option>
+            <option value="kn">Kannada</option>
+            <option value="bn">Bengali</option>
+            <option value="pa">Punjabi</option>
+          </select>
+        </div>
+
+        <!-- Description -->
+        <div class="form-group">
+          <label for="description">Description (optional)</label>
+          <textarea id="description" name="description" placeholder="Brief context about this memory…"></textarea>
+        </div>
+
+        <!-- File drop-zone (Day 7-8) -->
+        <div class="form-group">
+          <label>File</label>
+          <div class="drop-zone" id="drop-zone">
+            <div class="dz-icon">📁</div>
+            <p>Drag & drop your file here, or click to browse</p>
+            <p style="font-size:0.78rem;margin-top:0.3rem;">
+              Audio (≤{{ max_audio_mb }}MB) · Video (≤{{ max_video_mb }}MB) · Photo (≤{{ max_photo_mb }}MB)
+            </p>
+            <div class="file-name" id="file-name-display"></div>
+            <input type="file" id="file-input" name="file" required
+              accept=".mp3,.wav,.m4a,.ogg,.flac,.aac,.opus,.webm,.mp4,.mov,.avi,.mkv,.m4v,.jpg,.jpeg,.png,.gif,.heic,.webp,.pdf,.txt,.doc,.docx" />
+          </div>
+
+          <!-- Progress bar (Day 8) -->
+          <div class="progress-wrap" id="progress-wrap">
+            <div class="progress-bar-track">
+              <div class="progress-bar-fill" id="progress-fill"></div>
+            </div>
+            <div class="progress-label" id="progress-label">Uploading…</div>
+          </div>
+        </div>
+
+        <button type="submit" class="btn-upload" id="submit-btn">📤 Upload Memory</button>
+      </form>
+
+      <!-- Transcription status (Day 8 polling) -->
+      <div id="transcription-status" class="hidden" style="margin-top:1.5rem; text-align:center;">
+        <p style="color:var(--muted);font-size:0.85rem;">🎙️ Transcription status:</p>
+        <span id="status-pill" class="status-pill pending">Queued</span>
+        <div id="transcript-preview" style="margin-top:0.75rem; font-size:0.83rem; color:var(--muted);"></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+/* ── Day 8: Ajax upload with XMLHttpRequest for progress ── */
+(function () {
+  'use strict';
+
+  const form        = document.getElementById('upload-form');
+  const dropZone    = document.getElementById('drop-zone');
+  const fileInput   = document.getElementById('file-input');
+  const fileDisplay = document.getElementById('file-name-display');
+  const progressWrap= document.getElementById('progress-wrap');
+  const progressFill= document.getElementById('progress-fill');
+  const progressLbl = document.getElementById('progress-label');
+  const submitBtn   = document.getElementById('submit-btn');
+  const alertArea   = document.getElementById('alert-area');
+  const txStatus    = document.getElementById('transcription-status');
+  const statusPill  = document.getElementById('status-pill');
+  const txPreview   = document.getElementById('transcript-preview');
+
+  let pollInterval  = null;
+
+  /* ── Drag-and-drop ── */
+  ['dragenter','dragover'].forEach(ev =>
+    dropZone.addEventListener(ev, e => { e.preventDefault(); dropZone.classList.add('dragover'); })
+  );
+  ['dragleave','drop'].forEach(ev =>
+    dropZone.addEventListener(ev, e => { e.preventDefault(); dropZone.classList.remove('dragover'); })
+  );
+  dropZone.addEventListener('drop', e => {
+    const files = e.dataTransfer.files;
+    if (files.length) { fileInput.files = files; showFileName(files[0]); }
+  });
+  fileInput.addEventListener('change', () => {
+    if (fileInput.files.length) showFileName(fileInput.files[0]);
+  });
+  function showFileName(f) {
+    fileDisplay.textContent = `✅ ${f.name} (${(f.size/1048576).toFixed(1)} MB)`;
+  }
+
+  /* ── Form submit via XHR for progress events ── */
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    const data = new FormData(form);
+    const xhr  = new XMLHttpRequest();
+
+    /* Progress (Day 8) */
+    xhr.upload.addEventListener('progress', ev => {
+      if (ev.lengthComputable) {
+        const pct = Math.round(ev.loaded / ev.total * 100);
+        progressFill.style.width = pct + '%';
+        progressLbl.textContent  = `Uploading… ${pct}%`;
+      }
+    });
+
+    xhr.upload.addEventListener('loadstart', () => {
+      progressWrap.style.display = 'block';
+      submitBtn.disabled = true;
+      progressFill.style.width = '0%';
+      progressLbl.textContent  = 'Uploading…';
+    });
+
+    xhr.addEventListener('load', () => {
+      progressFill.style.width = '100%';
+      progressLbl.textContent  = 'Upload complete ✓';
+      submitBtn.disabled = false;
+
+      if (xhr.status === 201) {
+        const result = JSON.parse(xhr.responseText);
+        showAlert('success', '✅ Memory uploaded successfully!');
+        form.reset();
+        fileDisplay.textContent = '';
+        progressWrap.style.display = 'none';
+        // Begin polling transcription status if audio/video (Day 8)
+        if (['audio', 'video'].includes(result.file_type)) {
+          startTranscriptionPolling(result.id);
+        }
+      } else {
+        const err = JSON.parse(xhr.responseText);
+        showAlert('error', '❌ Upload failed: ' + JSON.stringify(err));
+      }
+    });
+
+    xhr.addEventListener('error', () => {
+      showAlert('error', '❌ Network error — please try again.');
+      submitBtn.disabled = false;
+    });
+
+    xhr.open('POST', '/api/memories/upload/');
+    xhr.setRequestHeader('X-CSRFToken', getCsrf());
+    xhr.send(data);
+  });
+
+  /* ── Transcription status polling (Day 8) ── */
+  function startTranscriptionPolling(memoryId) {
+    txStatus.classList.remove('hidden');
+    statusPill.textContent = 'Queued';
+    statusPill.className   = 'status-pill pending';
+
+    pollInterval = setInterval(() => {
+      fetch(`/api/memories/${memoryId}/transcription-status/`, {
+        headers: { 'X-CSRFToken': getCsrf() }
+      })
+      .then(r => r.json())
+      .then(data => {
+        const s = data.transcription_status;
+        statusPill.textContent = s;
+        statusPill.className   = 'status-pill ' + (s === 'completed' ? 'completed' : s === 'failed' ? 'failed' : 'pending');
+        if (data.transcript_preview) {
+          txPreview.textContent = '"' + data.transcript_preview + '…"';
+        }
+        if (s === 'completed' || s === 'failed' || s === 'not_applicable') {
+          clearInterval(pollInterval);
+        }
+      })
+      .catch(() => { /* ignore poll errors */ });
+    }, 5000); // poll every 5 s
+  }
+
+  /* ── Helpers ── */
+  function showAlert(type, msg) {
+    alertArea.innerHTML = `<div class="alert alert-${type}">${msg}</div>`;
+    setTimeout(() => { alertArea.innerHTML = ''; }, 6000);
+  }
+  function getCsrf() {
+    return document.querySelector('[name=csrfmiddlewaretoken]').value;
+  }
+})();
+</script>
+</body>
+</html>

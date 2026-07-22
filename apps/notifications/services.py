@@ -1,3 +1,8 @@
+"""
+Notification service functions.
+Original: Bhishmraj track (consent + family notifications).
+Extended: Sage track — transcription complete/failed notifications (FR-4.3).
+"""
 from apps.accounts.models import FamilyMember
 
 from .models import Notification
@@ -114,6 +119,54 @@ def notify_consent_expiring(consent_record, hours_left):
         recipient=subject_user,
         family=consent_record.family,
         notification_type=Notification.NotificationType.CONSENT_EXPIRING,
+        title=title,
+        message=message,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Sage track — Memory Transcription notifications (FR-4.3 / Day 14)
+# ---------------------------------------------------------------------------
+
+
+def notify_transcription_complete(memory):
+    """
+    FR-4.3 / Day 14: notify family members when a memory's audio/video
+    transcription has completed successfully.
+    Called by the transcribe_memory Celery task on success.
+    """
+    if memory.family is None:
+        return []
+    title = f"Transcript ready: {memory.title}"
+    message = (
+        f"The transcript for '{memory.title}' (uploaded for "
+        f"{memory.subject_member}) is now available and ready for use."
+    )
+    return notify_family_members(
+        memory.family,
+        Notification.NotificationType.NEW_MEMORY,
+        title,
+        message,
+        exclude_user=memory.uploaded_by,
+    )
+
+
+def notify_transcription_failed(memory):
+    """
+    FR-4.3 / Day 14: notify the uploader when transcription has failed
+    after all retries so they can re-upload or investigate.
+    """
+    if memory.uploaded_by is None:
+        return []
+    title = f"Transcription failed: {memory.title}"
+    message = (
+        f"We were unable to transcribe '{memory.title}'. "
+        f"Please try re-uploading the file, or check the file format and quality."
+    )
+    return Notification.objects.create(
+        recipient=memory.uploaded_by,
+        family=memory.family,
+        notification_type=Notification.NotificationType.NEW_MEMORY,
         title=title,
         message=message,
     )

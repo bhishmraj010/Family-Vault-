@@ -111,6 +111,9 @@ CACHES = {
     }
 }
 
+# --- Django REST Framework (single merged config — do NOT redefine this
+# dict a second time anywhere below, it will silently overwrite these
+# keys, e.g. auth/permission classes disappearing) ---
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "rest_framework.authentication.SessionAuthentication",
@@ -119,4 +122,11 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": [
         "rest_framework.permissions.IsAuthenticated",
     ],
+    "DEFAULT_THROTTLE_CLASSES": [
+        "rest_framework.throttling.ScopedRateThrottle",
+    ],
+    "DEFAULT_THROTTLE_RATES": {
+        # Day 35: consent-verify, invite-accept — token-guessing surfaces
+        "token_verify": "10/min",
+    },
 }

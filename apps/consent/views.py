@@ -137,6 +137,7 @@ class ConsentRequestCreateView(generics.CreateAPIView):
 class ConsentVerifyView(APIView):
     """FR-2.2/FR-2.6/FR-2.7: The subject confirms consent themself via the emailed token."""
     permission_classes = [permissions.IsAuthenticated]
+    throttle_scope = "token_verify"
 
     def post(self, request):
         serializer = ConsentVerifySerializer(data=request.data)

@@ -20,6 +20,7 @@ from .serializers import (
     InviteCreateSerializer,
 )
 
+
 class FamilyCreateView(generics.CreateAPIView):
     """FR-1.1: Family workspace creation. Creator auto-becomes Admin (FR-1.3)."""
     queryset = Family.objects.all()
@@ -70,8 +71,14 @@ class InviteCreateView(generics.CreateAPIView):
 
 
 class InviteAcceptView(APIView):
-    """FR-1.2: Recipient accepts an invite via its token, joining the family."""
+    """
+    FR-1.2: Recipient accepts an invite via its token, joining the family.
+    Day 35: throttled — this accepts a bearer-token-like value (the
+    invite token), so it's rate-limited as defense-in-depth even though
+    the token's entropy already makes brute-forcing impractical.
+    """
     permission_classes = [permissions.IsAuthenticated]
+    throttle_scope = "token_verify"
 
     def post(self, request):
         serializer = InviteAcceptSerializer(data=request.data)
@@ -131,6 +138,7 @@ class FamilyMemberDetailView(mixins.UpdateModelMixin, mixins.DestroyModelMixin, 
             if not other_admins.exists():
                 raise PermissionDenied("Cannot remove the last remaining Admin of a family.")
         instance.delete()
+
 
 class FamilyRelationshipCreateView(generics.CreateAPIView):
     """FR-1.4: Only a Family Admin may add relationships to the tree."""
